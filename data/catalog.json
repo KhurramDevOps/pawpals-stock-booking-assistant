@@ -1,0 +1,317 @@
+[
+  {
+    "sku": "PP-1001",
+    "name": "Royal Canin Adult Dog Food 2kg",
+    "category": "food",
+    "price_usd": 24.5,
+    "stock_qty": 14,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T08:00:00+00:00"
+  },
+  {
+    "sku": "PP-1002",
+    "name": "Royal Canin Kitten Food 2kg",
+    "category": "food",
+    "price_usd": 26.0,
+    "stock_qty": 11,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T07:00:00+00:00"
+  },
+  {
+    "sku": "PP-1003",
+    "name": "Purina Pro Plan Salmon Cat Food 1.5kg",
+    "category": "food",
+    "price_usd": 21.75,
+    "stock_qty": 0,
+    "status": "out_of_stock",
+    "updated_at": "2026-12-15T06:00:00+00:00"
+  },
+  {
+    "sku": "PP-1004",
+    "name": "Pedigree Chicken Puppy Food 3kg",
+    "category": "food",
+    "price_usd": 15.2,
+    "stock_qty": 18,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T05:00:00+00:00"
+  },
+  {
+    "sku": "PP-1005",
+    "name": "Whiskas Ocean Fish Pouches (12-pack)",
+    "category": "food",
+    "price_usd": 12.9,
+    "stock_qty": 22,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T04:00:00+00:00"
+  },
+  {
+    "sku": "PP-1006",
+    "name": "Hill's Science Diet Sensitive Stomach 2kg",
+    "category": "food",
+    "price_usd": 32.0,
+    "stock_qty": 3,
+    "status": "low_stock",
+    "updated_at": "2026-12-15T03:00:00+00:00"
+  },
+  {
+    "sku": "PP-1007",
+    "name": "Frontline Plus Flea & Tick (Dogs, M)",
+    "category": "medication",
+    "price_usd": 38.5,
+    "stock_qty": 9,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T02:00:00+00:00"
+  },
+  {
+    "sku": "PP-1008",
+    "name": "Frontline Plus Flea & Tick (Cats)",
+    "category": "medication",
+    "price_usd": 34.0,
+    "stock_qty": 0,
+    "status": "out_of_stock",
+    "updated_at": "2026-12-15T01:00:00+00:00"
+  },
+  {
+    "sku": "PP-1009",
+    "name": "Drontal Allwormer Tablets (4-pack)",
+    "category": "medication",
+    "price_usd": 19.95,
+    "stock_qty": 16,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T00:00:00+00:00"
+  },
+  {
+    "sku": "PP-1010",
+    "name": "Ear Clear Antiseptic Drops 50ml",
+    "category": "medication",
+    "price_usd": 11.4,
+    "stock_qty": 7,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T23:00:00+00:00"
+  },
+  {
+    "sku": "PP-1011",
+    "name": "Chlorhexidine Wound Spray 100ml",
+    "category": "medication",
+    "price_usd": 14.25,
+    "stock_qty": 4,
+    "status": "low_stock",
+    "updated_at": "2026-12-14T22:00:00+00:00"
+  },
+  {
+    "sku": "PP-1012",
+    "name": "Eye Wash Gentle Saline 120ml",
+    "category": "medication",
+    "price_usd": 9.8,
+    "stock_qty": 12,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T21:00:00+00:00"
+  },
+  {
+    "sku": "PP-1013",
+    "name": "Omega-3 Fish Oil Chews (60 count)",
+    "category": "supplement",
+    "price_usd": 22.5,
+    "stock_qty": 15,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T20:00:00+00:00"
+  },
+  {
+    "sku": "PP-1014",
+    "name": "Glucosamine Joint Support Chews",
+    "category": "supplement",
+    "price_usd": 29.0,
+    "stock_qty": 0,
+    "status": "out_of_stock",
+    "updated_at": "2026-12-14T19:00:00+00:00"
+  },
+  {
+    "sku": "PP-1015",
+    "name": "Probiotic Digestive Powder 150g",
+    "category": "supplement",
+    "price_usd": 24.0,
+    "stock_qty": 6,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T18:00:00+00:00"
+  },
+  {
+    "sku": "PP-1016",
+    "name": "Calming L-Theanine Treats (30 count)",
+    "category": "supplement",
+    "price_usd": 18.75,
+    "stock_qty": 2,
+    "status": "low_stock",
+    "updated_at": "2026-12-14T17:00:00+00:00"
+  },
+  {
+    "sku": "PP-1017",
+    "name": "Multivitamin Daily Soft Chews",
+    "category": "supplement",
+    "price_usd": 20.5,
+    "stock_qty": 10,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T16:00:00+00:00"
+  },
+  {
+    "sku": "PP-1018",
+    "name": "Oatmeal Soothing Dog Shampoo 500ml",
+    "category": "grooming_supply",
+    "price_usd": 13.5,
+    "stock_qty": 19,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T15:00:00+00:00"
+  },
+  {
+    "sku": "PP-1019",
+    "name": "Hypoallergenic Cat Shampoo 250ml",
+    "category": "grooming_supply",
+    "price_usd": 12.0,
+    "stock_qty": 8,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T14:00:00+00:00"
+  },
+  {
+    "sku": "PP-1020",
+    "name": "Slicker Deshedding Brush (Medium)",
+    "category": "grooming_supply",
+    "price_usd": 16.4,
+    "stock_qty": 5,
+    "status": "low_stock",
+    "updated_at": "2026-12-14T13:00:00+00:00"
+  },
+  {
+    "sku": "PP-1021",
+    "name": "Stainless Steel Nail Clippers",
+    "category": "grooming_supply",
+    "price_usd": 14.8,
+    "stock_qty": 0,
+    "status": "out_of_stock",
+    "updated_at": "2026-12-14T12:00:00+00:00"
+  },
+  {
+    "sku": "PP-1022",
+    "name": "Dental Finger Wipes (50-pack)",
+    "category": "grooming_supply",
+    "price_usd": 8.9,
+    "stock_qty": 25,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T11:00:00+00:00"
+  },
+  {
+    "sku": "PP-1023",
+    "name": "Waterless Foam Shampoo 200ml",
+    "category": "grooming_supply",
+    "price_usd": 11.2,
+    "stock_qty": 13,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T10:00:00+00:00"
+  },
+  {
+    "sku": "PP-1024",
+    "name": "Reflective Nylon Dog Collar (M)",
+    "category": "accessory",
+    "price_usd": 10.5,
+    "stock_qty": 17,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T09:00:00+00:00"
+  },
+  {
+    "sku": "PP-1025",
+    "name": "Adjustable No-Pull Harness (L)",
+    "category": "accessory",
+    "price_usd": 27.9,
+    "stock_qty": 4,
+    "status": "low_stock",
+    "updated_at": "2026-12-14T08:00:00+00:00"
+  },
+  {
+    "sku": "PP-1026",
+    "name": "Retractable Dog Leash 5m",
+    "category": "accessory",
+    "price_usd": 18.0,
+    "stock_qty": 11,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T07:00:00+00:00"
+  },
+  {
+    "sku": "PP-1027",
+    "name": "Ceramic Slow-Feeder Bowl",
+    "category": "accessory",
+    "price_usd": 15.6,
+    "stock_qty": 7,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T06:00:00+00:00"
+  },
+  {
+    "sku": "PP-1028",
+    "name": "Breathable Soft Travel Carrier",
+    "category": "accessory",
+    "price_usd": 42.0,
+    "stock_qty": 0,
+    "status": "out_of_stock",
+    "updated_at": "2026-12-14T05:00:00+00:00"
+  },
+  {
+    "sku": "PP-1029",
+    "name": "Plush Squeaky Duck Toy",
+    "category": "toy",
+    "price_usd": 7.5,
+    "stock_qty": 20,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T04:00:00+00:00"
+  },
+  {
+    "sku": "PP-1030",
+    "name": "Rubber Chew Bone (Large)",
+    "category": "toy",
+    "price_usd": 9.95,
+    "stock_qty": 14,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T03:00:00+00:00"
+  },
+  {
+    "sku": "PP-1031",
+    "name": "Feather Teaser Wand (Cat)",
+    "category": "toy",
+    "price_usd": 6.25,
+    "stock_qty": 28,
+    "status": "in_stock",
+    "updated_at": "2026-12-14T02:00:00+00:00"
+  },
+  {
+    "sku": "PP-1032",
+    "name": "Interactive Treat Puzzle Mat",
+    "category": "toy",
+    "price_usd": 17.8,
+    "stock_qty": 3,
+    "status": "low_stock",
+    "updated_at": "2026-12-14T01:00:00+00:00"
+  },
+  {
+    "sku": "PP-1033",
+    "name": "Corrupted Stock Record Item",
+    "category": "food",
+    "price_usd": 14.99,
+    "stock_qty": -3,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "sku": "PP-1034",
+    "name": "Missing Price & Negative Cost Item",
+    "category": "accessory",
+    "price_usd": -5.0,
+    "stock_qty": 4,
+    "status": "low_stock",
+    "updated_at": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "sku": "PP-1035",
+    "name": "Invalid Category Item",
+    "category": "electronics",
+    "price_usd": 19.0,
+    "stock_qty": 8,
+    "status": "in_stock",
+    "updated_at": "2026-12-15T09:00:00+00:00"
+  }
+]

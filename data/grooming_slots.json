@@ -1,0 +1,251 @@
+[
+  {
+    "slot_id": "SLOT-2001",
+    "date": "2026-12-15",
+    "time": "09:00",
+    "service_type": "bath_and_brush",
+    "pet_size": "small",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 25.0
+  },
+  {
+    "slot_id": "SLOT-2002",
+    "date": "2026-12-15",
+    "time": "10:30",
+    "service_type": "full_groom",
+    "pet_size": "small",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2003",
+    "date": "2026-12-15",
+    "time": "12:00",
+    "service_type": "bath_and_brush",
+    "pet_size": "large",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2004",
+    "date": "2026-12-15",
+    "time": "14:00",
+    "service_type": "bath_and_brush",
+    "pet_size": "small",
+    "groomer": "Maya",
+    "status": "cancelled",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2005",
+    "date": "2026-12-15",
+    "time": "15:30",
+    "service_type": "bath_and_brush",
+    "pet_size": "large",
+    "groomer": "Maya",
+    "status": "cancelled",
+    "price_usd": 45.0
+  },
+  {
+    "slot_id": "SLOT-2006",
+    "date": "2026-12-16",
+    "time": "09:00",
+    "service_type": "full_groom",
+    "pet_size": "medium",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2007",
+    "date": "2026-12-16",
+    "time": "10:30",
+    "service_type": "full_groom",
+    "pet_size": "large",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 35.0
+  },
+  {
+    "slot_id": "SLOT-2008",
+    "date": "2026-12-16",
+    "time": "12:00",
+    "service_type": "full_groom",
+    "pet_size": "small",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2009",
+    "date": "2026-12-16",
+    "time": "14:00",
+    "service_type": "ear_cleaning",
+    "pet_size": "small",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2010",
+    "date": "2026-12-16",
+    "time": "15:30",
+    "service_type": "nail_trim",
+    "pet_size": "small",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2011",
+    "date": "2026-12-17",
+    "time": "09:00",
+    "service_type": "bath_and_brush",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "cancelled",
+    "price_usd": 35.0
+  },
+  {
+    "slot_id": "SLOT-2012",
+    "date": "2026-12-17",
+    "time": "10:30",
+    "service_type": "nail_trim",
+    "pet_size": "large",
+    "groomer": "Maya",
+    "status": "available",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2013",
+    "date": "2026-12-17",
+    "time": "12:00",
+    "service_type": "full_groom",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "booked",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2014",
+    "date": "2026-12-17",
+    "time": "14:00",
+    "service_type": "ear_cleaning",
+    "pet_size": "medium",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 25.0
+  },
+  {
+    "slot_id": "SLOT-2015",
+    "date": "2026-12-17",
+    "time": "15:30",
+    "service_type": "nail_trim",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "available",
+    "price_usd": 15.0
+  },
+  {
+    "slot_id": "SLOT-2016",
+    "date": "2026-12-18",
+    "time": "09:00",
+    "service_type": "full_groom",
+    "pet_size": "large",
+    "groomer": "Priya",
+    "status": "booked",
+    "price_usd": 25.0
+  },
+  {
+    "slot_id": "SLOT-2017",
+    "date": "2026-12-18",
+    "time": "10:30",
+    "service_type": "ear_cleaning",
+    "pet_size": "medium",
+    "groomer": "Daniel",
+    "status": "cancelled",
+    "price_usd": 25.0
+  },
+  {
+    "slot_id": "SLOT-2018",
+    "date": "2026-12-18",
+    "time": "12:00",
+    "service_type": "nail_trim",
+    "pet_size": "small",
+    "groomer": "Maya",
+    "status": "available",
+    "price_usd": 35.0
+  },
+  {
+    "slot_id": "SLOT-2019",
+    "date": "2026-12-18",
+    "time": "14:00",
+    "service_type": "ear_cleaning",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "booked",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2020",
+    "date": "2026-12-18",
+    "time": "15:30",
+    "service_type": "nail_trim",
+    "pet_size": "small",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 45.0
+  },
+  {
+    "slot_id": "SLOT-2021",
+    "date": "2026-12-19",
+    "time": "09:00",
+    "service_type": "ear_cleaning",
+    "pet_size": "small",
+    "groomer": "Daniel",
+    "status": "booked",
+    "price_usd": 25.0
+  },
+  {
+    "slot_id": "SLOT-2022",
+    "date": "2026-12-19",
+    "time": "10:30",
+    "service_type": "nail_trim",
+    "pet_size": "large",
+    "groomer": "Priya",
+    "status": "available",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2023",
+    "date": "2026-12-19",
+    "time": "12:00",
+    "service_type": "ear_cleaning",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "booked",
+    "price_usd": 55.0
+  },
+  {
+    "slot_id": "SLOT-2024",
+    "date": "15-12-2026",
+    "time": "16:00",
+    "service_type": "full_groom",
+    "pet_size": "medium",
+    "groomer": "Maya",
+    "status": "available",
+    "price_usd": 45.0
+  },
+  {
+    "slot_id": "SLOT-2025",
+    "date": "2026-12-15",
+    "time": "11:00",
+    "pet_size": "small",
+    "groomer": "Daniel",
+    "status": "available",
+    "price_usd": 25.0
+  }
+]

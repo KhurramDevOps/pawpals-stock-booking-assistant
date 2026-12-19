@@ -1,0 +1,81 @@
+[
+  {
+    "request_id": "REQ-001",
+    "channel": "chat",
+    "intent": "stock_check",
+    "sku": "PP-1001",
+    "query": "Do you have Royal Canin Adult Dog Food 2kg in stock?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-002",
+    "channel": "phone",
+    "intent": "price_check",
+    "sku": "PP-1009",
+    "query": "How much is Drontal Allwormer 4-pack?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-003",
+    "channel": "chat",
+    "intent": "stock_check",
+    "sku": "PP-1003",
+    "query": "Is Purina Pro Plan Salmon Cat Food available today?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-004",
+    "channel": "web",
+    "intent": "slot_check",
+    "preferred_date": "2026-12-15",
+    "pet_size": "medium",
+    "query": "Any full groom slots for a medium dog on December 15?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-005",
+    "channel": "chat",
+    "intent": "stock_check",
+    "sku": "PP-9999",
+    "query": "Do you carry Xyz Miracle Pet Serum?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-006",
+    "channel": "phone",
+    "intent": "stock_check",
+    "sku": "PP-1033",
+    "query": "Check stock for PP-1033 please.",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-007",
+    "channel": "chat",
+    "intent": "price_check",
+    "sku": "PP-1034",
+    "query": "What is the price of PP-1034?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-008",
+    "channel": "web",
+    "intent": "slot_check",
+    "preferred_date": "15/12/2026",
+    "pet_size": "small",
+    "query": "Need a nail trim for a small dog on 15/12/2026.",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-009",
+    "channel": "chat",
+    "intent": "unknown_intent",
+    "query": "Can I speak to the vet about surgery?",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  },
+  {
+    "request_id": "REQ-010",
+    "channel": "chat",
+    "sku": "PP-1001",
+    "timestamp": "2026-12-15T09:00:00+00:00"
+  }
+]
