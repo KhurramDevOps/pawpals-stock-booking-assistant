@@ -1,0 +1,487 @@
+{
+  "name": "pawpals_availability_check",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pawpals-check",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b42e1736-1917-4942-b8a0-31deb9cce36c",
+      "name": "Webhook",
+      "webhookId": "64c7f646-7ba2-4dc1-b96c-e307249ce087"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/Users/mac/Desktop/pawpals-stock-booking-assistant/data/catalog.json",
+        "options": {
+          "dataPropertyName": "catalog_file"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "83c7ec8e-d065-47d7-863b-9a4dc6a4abe1",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "catalog_file",
+        "destinationKey": "catalog",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e1bc264f-e1f7-4d99-94ae-ad8a615cc9a4",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/Users/mac/Desktop/pawpals-stock-booking-assistant/data/grooming_slots.json",
+        "options": {
+          "dataPropertyName": "grooming_slots_file"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "7efc5f0b-5307-4f54-aad1-2db9eaa7e5e6",
+      "name": "Read/Write Files from Disk1"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "grooming_slots_file",
+        "destinationKey": "grooming_slots",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "7245fbd0-f7e3-417c-a573-f86d80059f29",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get incoming webhook payload\nconst webhookItem = $('Webhook').first().json;\nconst body = webhookItem.body ?? webhookItem;\n\n// 2. Load catalog & bookings (adjust node names if you renamed them)\nlet catalogRaw = [];\nlet bookingsRaw = [];\n\ntry {\n  catalogRaw = $('Extract from File').first().json.catalog ?? $('Extract from File').first().json.data ?? [];\n  if (!Array.isArray(catalogRaw)) catalogRaw = Object.values(catalogRaw);\n} catch (e) {\n  catalogRaw = [];\n}\n\ntry {\n  bookingsRaw = $('Extract from File1').first().json.bookings ?? $('Extract from File1').first().json.data ?? [];\n  if (!Array.isArray(bookingsRaw)) bookingsRaw = Object.values(bookingsRaw);\n} catch (e) {\n  bookingsRaw = [];\n}\n\n// 3. Helper values\nconst timestamp = new Date().toISOString();\nconst requestId = `REQ-${Date.now()}`;\nconst reqType = String(body.type ?? body.request_type ?? '').trim().toLowerCase();\nconst queryItem = String(body.item_id ?? body.item_name ?? body.service_name ?? body.query ?? '').trim();\nconst customerName = String(body.customer_name ?? body.name ?? '').trim();\nconst contact = String(body.contact ?? body.phone ?? body.email ?? '').trim();\nconst requestedSlot = String(body.slot ?? body.requested_slot ?? body.date ?? '').trim();\nconst rawQty = body.quantity ?? body.qty ?? 1;\nconst requestedQty = Number(rawQty);\n\nconst baseResponse = {\n  timestamp,\n  request_id: requestId,\n  request_type: reqType || 'unknown',\n  query_item: queryItem || 'missing',\n  customer_name: customerName || 'unknown',\n  contact: contact || 'missing',\n  raw_payload: JSON.stringify(body),\n  status: 'PENDING_REVIEW',\n};\n\n// 4. Strict Input Validation (never guess on bad input)\nif (!reqType || !['stock', 'booking'].includes(reqType)) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing or invalid request type (must be \"stock\" or \"booking\")',\n      reply: 'Your request could not be processed automatically and has been sent to our clinic staff for manual review.'\n    }\n  }];\n}\n\nif (!queryItem) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing required item_id / item_name / service_name',\n      reply: 'Your request is missing the item or service name. We have sent it to our staff to follow up.'\n    }\n  }];\n}\n\nif (!contact) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing required contact field (phone or email)',\n      reply: 'Your request is missing contact information and has been placed in our review queue.'\n    }\n  }];\n}\n\nif (reqType === 'stock' && (!Number.isFinite(requestedQty) || requestedQty <= 0)) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: `Bad input: invalid quantity (${rawQty})`,\n      reply: 'The requested quantity is invalid. Our staff will review your request manually.'\n    }\n  }];\n}\n\n// 5. Stock Lookup Branch\nif (reqType === 'stock') {\n  const match = catalogRaw.find((item) => {\n    const id = String(item.item_id ?? item.sku ?? item.id ?? '').toLowerCase();\n    const name = String(item.name ?? item.item_name ?? item.product_name ?? '').toLowerCase();\n    const q = queryItem.toLowerCase();\n    return id === q || name === q;\n  });\n\n  if (!match) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: `Unknown product: \"${queryItem}\" not found in catalog`,\n        reply: 'We could not find that exact item in our catalog. A PawPals staff member will review your request shortly.'\n      }\n    }];\n  }\n\n  const stockQty = Number(match.stock_qty ?? match.stock ?? match.quantity ?? 0);\n  const displayName = match.name ?? match.item_name ?? queryItem;\n  const price = match.price_usd !== undefined ? `$${Number(match.price_usd).toFixed(2)}` : (match.price ?? 'N/A');\n\n  if (stockQty >= requestedQty) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'CONFIRMED',\n        status: 'RESOLVED',\n        reason: 'Item found and sufficient stock available',\n        stock_qty: stockQty,\n        price,\n        reply: `Confirmed: ${displayName} is in stock (${stockQty} available, price: ${price}).`\n      }\n    }];\n  } else {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'OUT_OF_STOCK',\n        status: 'RESOLVED',\n        reason: `Insufficient stock: requested ${requestedQty}, available ${stockQty}`,\n        stock_qty: stockQty,\n        reply: `${displayName} is currently out of stock (available: ${stockQty}). Please check back with the clinic for restock updates.`\n      }\n    }];\n  }\n}\n\n// 6. Booking Lookup Branch\nif (reqType === 'booking') {\n  if (!requestedSlot) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: 'Bad input: missing requested slot/date for booking request',\n        reply: 'Your booking request is missing a preferred date/slot and has been sent to our staff for review.'\n      }\n    }];\n  }\n\n  const slotMatch = bookingsRaw.find((b) => {\n    const svc = String(b.service ?? b.service_name ?? b.item_name ?? '').toLowerCase();\n    const sl = String(b.slot ?? b.time_slot ?? b.datetime ?? b.date ?? '').toLowerCase();\n    return svc === queryItem.toLowerCase() && sl === requestedSlot.toLowerCase();\n  });\n\n  if (!slotMatch) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: `Unknown service or slot: \"${queryItem}\" at \"${requestedSlot}\" not found in bookings schedule`,\n        reply: 'We could not confirm that service or time slot automatically. Our clinic team will review it manually.'\n      }\n    }];\n  }\n\n  const statusVal = String(slotMatch.status ?? '').toLowerCase();\n  const isAvailable =\n    slotMatch.available === true ||\n    statusVal === 'available' ||\n    statusVal === 'open';\n\n  if (isAvailable) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'CONFIRMED',\n        status: 'RESOLVED',\n        reason: 'Slot found and open',\n        reply: `Confirmed: ${queryItem} slot at ${requestedSlot} is available.`\n      }\n    }];\n  } else {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'OUT_OF_STOCK',\n        status: 'RESOLVED',\n        reason: `Slot already booked or unavailable (${slotMatch.status ?? 'booked'})`,\n        reply: `Sorry, the ${queryItem} slot at ${requestedSlot} is currently unavailable.`\n      }\n    }];\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "f4db443a-e67c-4388-857e-ae281c3a359b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "CONFIRMED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "e9efdbdb-841c-4c0d-b97b-db544de100ca"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "52e3878c-ecb6-4cdc-a456-800395609809",
+                    "leftValue": "={{ $json.route.trim() }}",
+                    "rightValue": "OUT_OF_STOCK",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "48215d0b-19c0-4801-9dc1-b233cd4b3281",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "d73b373c-ab7a-4635-9eba-1bcb5830c132",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  request_id: $json.request_id,\n  route: \"REVIEW\",\n  reason: $json.reason,\n  reply: $('Code in JavaScript').first().json.reply,\n  queued: true\n}) }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1728,
+        144
+      ],
+      "id": "4e41ae1e-7fb6-49d8-ab58-1db9ac2420a2",
+      "name": "Respond to Webhook2"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A",
+          "mode": "list",
+          "cachedResultName": "PawPals_Review_Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "review_queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "request_id": "={{ $json.request_id }}",
+            "request_type": "={{ $json.request_type }}",
+            "query_item": "={{ $json.query_item }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "contact": "={{ $json.contact }}",
+            "raw_payload": "={{ $json.raw_payload }}",
+            "reason": "={{ $json.reason }}",
+            "status": "PENDING_REVIEW"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_type",
+              "displayName": "request_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "query_item",
+              "displayName": "query_item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact",
+              "displayName": "contact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_payload",
+              "displayName": "raw_payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1536,
+        144
+      ],
+      "id": "c432130e-d858-463f-baa7-83111a10f755",
+      "name": "REVIEW",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yI19jG5vD5IUGRGY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"request_id\": \"{{ $json.request_id }}\",\n  \"route\": \"{{ $json.route }}\",\n  \"reason\": \"{{ $json.reason }}\",\n  \"reply\": \"{{ $json.reply }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1712,
+        -48
+      ],
+      "id": "7e99699f-6dec-40dd-b223-cee42d34f91f",
+      "name": "OUT_OF_STOCK"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"request_id\": \"{{ $json.request_id }}\",\n  \"route\": \"{{ $json.route }}\",\n  \"reason\": \"{{ $json.reason }}\",\n  \"reply\": \"{{ $json.reply }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1696,
+        -224
+      ],
+      "id": "148161d7-3468-4a64-8e0b-5df8d3061034",
+      "name": "CONFIRMED"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "CONFIRMED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OUT_OF_STOCK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "REVIEW": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "27797df7-e94d-4dda-ae50-07af9321c550",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "266d266f4c6dd5ce02c39323e67fec11d7afd6b2de2bdae901efeecd8f7f05c0"
+  },
+  "nodeGroups": [],
+  "id": "wkt94wR2VV879Gxv",
+  "tags": []
+}
