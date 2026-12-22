@@ -86,9 +86,9 @@ Because lookups are currently deterministic (no live LLM call yet), token usage 
 - **Pricing Rate:** `$0.15` per 1M input tokens and `$0.60` per 1M output tokens
 - **Cost Formula:**
   - On **`MISS`**:
-    $$\text{estimated\_cost\_usd} = \left(\frac{\text{input\_tokens}}{1,000,000} \times 0.15\right) + \left(\frac{\text{output\_tokens}}{1,000,000} \times 0.60\right)$$
+    `estimated_cost_usd = (input_tokens / 1,000,000 × $0.15) + (output_tokens / 1,000,000 × $0.60)`
   - On **`HIT`**:
-    $$\text{estimated\_cost\_usd} = 0$$
+    `estimated_cost_usd = $0`
 
 ### Task 3 Test Results (12-Request Batch)
 
