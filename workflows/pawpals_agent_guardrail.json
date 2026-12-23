@@ -1,0 +1,1107 @@
+{
+  "name": "pawpals_agent_guardrail",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pawpals-check",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -608,
+        96
+      ],
+      "id": "c713849a-5f49-4579-82f4-f0d2a4655337",
+      "name": "Webhook",
+      "webhookId": "3e73de6a-e159-49bf-a4ca-f1c7bc359444"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/Users/mac/Desktop/pawpals-stock-booking-assistant/data/catalog.json",
+        "options": {
+          "dataPropertyName": "catalog_file"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        208
+      ],
+      "id": "26b54813-64b0-4bdb-aad0-cb453beefeb6",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "catalog_file",
+        "destinationKey": "catalog",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        208
+      ],
+      "id": "578c27a2-abb4-4119-8812-10c4f679b408",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/Users/mac/Desktop/pawpals-stock-booking-assistant/data/grooming_slots.json",
+        "options": {
+          "dataPropertyName": "grooming_slots_file"
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        816,
+        208
+      ],
+      "id": "9a9a5ddd-2bf4-45a0-ac82-c19591d18b3a",
+      "name": "Read/Write Files from Disk1"
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "grooming_slots_file",
+        "destinationKey": "grooming_slots",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        208
+      ],
+      "id": "10cb439d-e1f7-4495-bc35-5bd478251c19",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get incoming webhook payload\nconst webhookItem = $('Webhook').first().json;\nconst body = webhookItem.body ?? webhookItem;\n\n// 2. Load catalog & bookings (adjust node names if you renamed them)\nlet catalogRaw = [];\nlet bookingsRaw = [];\n\ntry {\n  catalogRaw = $('Extract from File').first().json.catalog ?? $('Extract from File').first().json.data ?? [];\n  if (!Array.isArray(catalogRaw)) catalogRaw = Object.values(catalogRaw);\n} catch (e) {\n  catalogRaw = [];\n}\n\ntry {\n  bookingsRaw = $('Extract from File1').first().json.bookings ?? $('Extract from File1').first().json.data ?? [];\n  if (!Array.isArray(bookingsRaw)) bookingsRaw = Object.values(bookingsRaw);\n} catch (e) {\n  bookingsRaw = [];\n}\n\n// 3. Helper values\nconst timestamp = new Date().toISOString();\nconst requestId = `REQ-${Date.now()}`;\nconst reqType = String(body.type ?? body.request_type ?? '').trim().toLowerCase();\nconst queryItem = String(body.item_id ?? body.item_name ?? body.service_name ?? body.query ?? '').trim();\nconst customerName = String(body.customer_name ?? body.name ?? '').trim();\nconst contact = String(body.contact ?? body.phone ?? body.email ?? '').trim();\nconst requestedSlot = String(body.slot ?? body.requested_slot ?? body.date ?? '').trim();\nconst rawQty = body.quantity ?? body.qty ?? 1;\nconst requestedQty = Number(rawQty);\n\nconst baseResponse = {\n  timestamp,\n  request_id: requestId,\n  request_type: reqType || 'unknown',\n  query_item: queryItem || 'missing',\n  customer_name: customerName || 'unknown',\n  contact: contact || 'missing',\n  raw_payload: JSON.stringify(body),\n  status: 'PENDING_REVIEW',\n};\n\n// 4. Strict Input Validation (never guess on bad input)\nif (!reqType || !['stock', 'booking'].includes(reqType)) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing or invalid request type (must be \"stock\" or \"booking\")',\n      reply: 'Your request could not be processed automatically and has been sent to our clinic staff for manual review.'\n    }\n  }];\n}\n\nif (!queryItem) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing required item_id / item_name / service_name',\n      reply: 'Your request is missing the item or service name. We have sent it to our staff to follow up.'\n    }\n  }];\n}\n\nif (!contact) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: 'Bad input: missing required contact field (phone or email)',\n      reply: 'Your request is missing contact information and has been placed in our review queue.'\n    }\n  }];\n}\n\nif (reqType === 'stock' && (!Number.isFinite(requestedQty) || requestedQty <= 0)) {\n  return [{\n    json: {\n      ...baseResponse,\n      route: 'REVIEW',\n      reason: `Bad input: invalid quantity (${rawQty})`,\n      reply: 'The requested quantity is invalid. Our staff will review your request manually.'\n    }\n  }];\n}\n\n// 5. Stock Lookup Branch\nif (reqType === 'stock') {\n  const match = catalogRaw.find((item) => {\n    const id = String(item.item_id ?? item.sku ?? item.id ?? '').toLowerCase();\n    const name = String(item.name ?? item.item_name ?? item.product_name ?? '').toLowerCase();\n    const q = queryItem.toLowerCase();\n    return id === q || name === q;\n  });\n\n  if (!match) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: `Unknown product: \"${queryItem}\" not found in catalog`,\n        reply: 'We could not find that exact item in our catalog. A PawPals staff member will review your request shortly.'\n      }\n    }];\n  }\n\n  const stockQty = Number(match.stock_qty ?? match.stock ?? match.quantity ?? 0);\n  const displayName = match.name ?? match.item_name ?? queryItem;\n  const price = match.price_usd !== undefined ? `$${Number(match.price_usd).toFixed(2)}` : (match.price ?? 'N/A');\n\n  if (stockQty >= requestedQty) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'CONFIRMED',\n        status: 'RESOLVED',\n        reason: 'Item found and sufficient stock available',\n        stock_qty: stockQty,\n        price,\n        reply: `Confirmed: ${displayName} is in stock (${stockQty} available, price: ${price}).`\n      }\n    }];\n  } else {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'OUT_OF_STOCK',\n        status: 'RESOLVED',\n        reason: `Insufficient stock: requested ${requestedQty}, available ${stockQty}`,\n        stock_qty: stockQty,\n        reply: `${displayName} is currently out of stock (available: ${stockQty}). Please check back with the clinic for restock updates.`\n      }\n    }];\n  }\n}\n\n// 6. Booking Lookup Branch\nif (reqType === 'booking') {\n  if (!requestedSlot) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: 'Bad input: missing requested slot/date for booking request',\n        reply: 'Your booking request is missing a preferred date/slot and has been sent to our staff for review.'\n      }\n    }];\n  }\n\n  const slotMatch = bookingsRaw.find((b) => {\n    const svc = String(b.service_type ?? b.service ?? b.service_name ?? b.item_name ?? '').toLowerCase();\n    const sl = String(b.slot ?? b.time_slot ?? b.datetime ?? b.date ?? '').toLowerCase();\n    return svc === queryItem.toLowerCase() && sl === requestedSlot.toLowerCase();\n  });\n\n  if (!slotMatch) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'REVIEW',\n        reason: `Unknown service or slot: \"${queryItem}\" at \"${requestedSlot}\" not found in bookings schedule`,\n        reply: 'We could not confirm that service or time slot automatically. Our clinic team will review it manually.'\n      }\n    }];\n  }\n\n  const statusVal = String(slotMatch.status ?? '').toLowerCase();\n  const isAvailable =\n    slotMatch.available === true ||\n    statusVal === 'available' ||\n    statusVal === 'open';\n\n  if (isAvailable) {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'CONFIRMED',\n        status: 'RESOLVED',\n        reason: 'Slot found and open',\n        reply: `Confirmed: ${queryItem} slot at ${requestedSlot} is available.`\n      }\n    }];\n  } else {\n    return [{\n      json: {\n        ...baseResponse,\n        route: 'OUT_OF_STOCK',\n        status: 'RESOLVED',\n        reason: `Slot already booked or unavailable (${slotMatch.status ?? 'booked'})`,\n        reply: `Sorry, the ${queryItem} slot at ${requestedSlot} is currently unavailable.`\n      }\n    }];\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        208
+      ],
+      "id": "f2934fb6-89c5-469b-a779-aed040f6ad3f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.outcome.trim().toUpperCase() }}",
+                    "rightValue": "CONFIRMED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "e9efdbdb-841c-4c0d-b97b-db544de100ca"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "52e3878c-ecb6-4cdc-a456-800395609809",
+                    "leftValue": "={{ $json.outcome.trim().toUpperCase() }}",
+                    "rightValue": "OUT_OF_STOCK",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "48215d0b-19c0-4801-9dc1-b233cd4b3281",
+                    "leftValue": "={{ $json.outcome.trim().toUpperCase() }}",
+                    "rightValue": "REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2848,
+        -48
+      ],
+      "id": "305d9a67-3842-481b-ad74-38a182ffbce9",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const d = $('Guardrail Check').isExecuted\n    ? $('Guardrail Check').first().json\n    : $('Fallback Handler').first().json;\n  return JSON.stringify({\n    request_id: d.request_id,\n    route: d.route,\n    reason: d.reason,\n    reply: d.reply,\n    cache_status: d.cache_status,\n    estimated_cost_usd: d.estimated_cost_usd,\n    guardrail_status: d.guardrail_status,\n    guardrail_reason: d.guardrail_reason\n  });\n})() }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3168,
+        144
+      ],
+      "id": "24b72050-5b6b-4d1a-a1ab-96e3ff04d08f",
+      "name": "Respond to Webhook2"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A",
+          "mode": "list",
+          "cachedResultName": "PawPals_Review_Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "review_queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "request_id": "={{ $json.request_id }}",
+            "request_type": "={{ $json.request_type }}",
+            "query_item": "={{ $json.query_item }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "contact": "={{ $json.contact }}",
+            "raw_payload": "={{ $json.raw_payload }}",
+            "reason": "={{ $json.reason }}",
+            "status": "PENDING_REVIEW"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_type",
+              "displayName": "request_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "query_item",
+              "displayName": "query_item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact",
+              "displayName": "contact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_payload",
+              "displayName": "raw_payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2976,
+        144
+      ],
+      "id": "2bf6e287-d254-404a-9cad-f379c3e4edea",
+      "name": "REVIEW",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yI19jG5vD5IUGRGY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"request_id\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.request_id : $('Fallback Handler').first().json.request_id }}\",\n  \"route\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.route : $('Fallback Handler').first().json.route }}\",\n  \"reason\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.reason : $('Fallback Handler').first().json.reason }}\",\n  \"reply\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.reply : $('Fallback Handler').first().json.reply }}\",\n  \"cache_status\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.cache_status : $('Fallback Handler').first().json.cache_status }}\",\n  \"estimated_cost_usd\": {{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.estimated_cost_usd : $('Fallback Handler').first().json.estimated_cost_usd }},\n  \"guardrail_status\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.guardrail_status : $('Fallback Handler').first().json.guardrail_status }}\",\n  \"guardrail_reason\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.guardrail_reason : $('Fallback Handler').first().json.guardrail_reason }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3168,
+        -48
+      ],
+      "id": "19a14444-4772-4310-bde9-4eb29178ec0f",
+      "name": "OUT_OF_STOCK"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"request_id\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.request_id : $('Fallback Handler').first().json.request_id }}\",\n  \"route\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.route : $('Fallback Handler').first().json.route }}\",\n  \"reason\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.reason : $('Fallback Handler').first().json.reason }}\",\n  \"reply\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.reply : $('Fallback Handler').first().json.reply }}\",\n  \"cache_status\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.cache_status : $('Fallback Handler').first().json.cache_status }}\",\n  \"estimated_cost_usd\": {{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.estimated_cost_usd : $('Fallback Handler').first().json.estimated_cost_usd }},\n  \"guardrail_status\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.guardrail_status : $('Fallback Handler').first().json.guardrail_status }}\",\n  \"guardrail_reason\": \"{{ $('Guardrail Check').isExecuted ? $('Guardrail Check').first().json.guardrail_reason : $('Fallback Handler').first().json.guardrail_reason }}\"\n}\n",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3152,
+        -208
+      ],
+      "id": "ea98c1a7-f2e8-4e49-84ff-7ab64092187b",
+      "name": "CONFIRMED"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst rawQuery = (\n  body.item_id ||\n  body.sku ||\n  body.item_name ||\n  body.service_name ||\n  body.query ||\n  \"\"\n).toString().trim();\n\nconst itemType = (body.type || body.request_type || (body.date ? \"booking\" : \"stock\")).toLowerCase();\nconst datePart = body.date || body.slot ? `_${String(body.date || body.slot).trim()}` : \"\";\n\nconst cacheKey = `${itemType}:${rawQuery.toLowerCase().replace(/\\s+/g, \"_\")}${datePart}`;\nconst now = new Date();\nconst ttlMinutes = itemType === \"booking\" ? 5 : 15;\nconst expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000);\n\nreturn [{\n  json: {\n    request_id: `REQ-${Date.now()}`,\n    query: rawQuery,\n    item_type: itemType,\n    cache_key: cacheKey,\n    now_iso: now.toISOString(),\n    expires_at_iso: expiresAt.toISOString(),\n    original_body: body\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        96
+      ],
+      "id": "4d39926c-97d0-4c50-a9e5-10ae024f733f",
+      "name": "Cache Check"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A",
+          "mode": "list",
+          "cachedResultName": "PawPals_Review_Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 198880128,
+          "mode": "list",
+          "cachedResultName": "lookup_cache",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit#gid=198880128"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "cache_key",
+              "lookupValue": "={{ $json.cache_key }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -192,
+        96
+      ],
+      "id": "aa361ef6-58d2-4277-aab8-228a92291976",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yI19jG5vD5IUGRGY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8f428df8-a522-4b0c-bc86-a7197279095c",
+              "leftValue": "={{ $json.cache_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "58262e95-6295-4c2a-a0a7-9883556acaa3",
+              "leftValue": "={{ new Date($json.expires_at).getTime() }}",
+              "rightValue": "={{ new Date($('Cache Check').first().json.now_iso).getTime() }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        16,
+        96
+      ],
+      "id": "5fc86d4b-1ca7-4791-88c6-e61fecdc8b93",
+      "name": "Is Cache Valid?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.first().json;\nconst parsed = JSON.parse(row.cached_result_json || \"{}\");\nreturn [{\n  json: {\n    ...parsed,\n    cache_status: \"HIT\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        16
+      ],
+      "id": "75adb7fb-89d9-4d33-ae3f-2b76c1ad58f9",
+      "name": "Prepare HIT"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A",
+          "mode": "list",
+          "cachedResultName": "PawPals_Review_Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 198880128,
+          "mode": "list",
+          "cachedResultName": "lookup_cache",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit#gid=198880128"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cache_key": "={{ $('Cache Check').first().json.cache_key }}",
+            "item_type": "={{ $('Cache Check').first().json.item_type }}",
+            "cached_result_json": "={{ JSON.stringify($json) }}",
+            "created_at": "={{ $('Cache Check').first().json.now_iso }}",
+            "expires_at": "={{ $('Cache Check').first().json.expires_at_iso }}"
+          },
+          "matchingColumns": [
+            "cache_key"
+          ],
+          "schema": [
+            {
+              "id": "cache_key",
+              "displayName": "cache_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "item_type",
+              "displayName": "item_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cached_result_json",
+              "displayName": "cached_result_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "expires_at",
+              "displayName": "expires_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1488,
+        224
+      ],
+      "id": "c050ea0d-48ee-4db2-830f-aa7320492efc",
+      "name": "Write cache",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yI19jG5vD5IUGRGY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f716d001-3d9a-486f-b32c-eedf8a1b710f",
+              "name": "cache_status",
+              "value": "MISS",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1680,
+        224
+      ],
+      "id": "87ef46de-0538-4ce2-adda-1a05937ab490",
+      "name": "Set MISS"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawItem = $input.first().json;\nconst norm = $('Cache Check').first().json;\n\n// If Write cache passed a stringified cached_result_json, unwrap it\nconst item = typeof rawItem.cached_result_json === \"string\"\n  ? { ...JSON.parse(rawItem.cached_result_json), cache_status: rawItem.cache_status || \"MISS\" }\n  : rawItem;\n\nconst isHit = item.cache_status === \"HIT\";\nconst inputTokens = Math.ceil((norm.query || \"\").length / 4);\nconst outputTokens = isHit ? 0 : Math.ceil(JSON.stringify(item).length / 4);\n\nconst costUsd = isHit\n  ? 0\n  : ((inputTokens / 1_000_000) * 0.15) + ((outputTokens / 1_000_000) * 0.60);\n\nreturn [{\n  json: {\n    ...item,\n    timestamp: new Date().toISOString(),\n    request_id: norm.request_id,\n    query: norm.query,\n    cache_key: norm.cache_key,\n    cache_status: item.cache_status || \"MISS\",\n    outcome: item.route || item.status || \"UNKNOWN\",\n    input_tokens: inputTokens,\n    output_tokens: outputTokens,\n    estimated_cost_usd: Number(costUsd.toFixed(8))\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        144
+      ],
+      "id": "24eff5a3-68d3-4fee-b748-4acf8b1366bd",
+      "name": "Estimate Cost"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A",
+          "mode": "list",
+          "cachedResultName": "PawPals_Review_Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 778772918,
+          "mode": "list",
+          "cachedResultName": "run_log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1DeLnm5O3TESG1px6fxbK26ZNTcDvZcRDyqGw0l4XI3A/edit#gid=778772918"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "request_id": "={{ $json.request_id }}",
+            "query": "={{ $json.query }}",
+            "cache_key": "={{ $json.cache_key }}",
+            "cache_status": "={{ $json.cache_status }}",
+            "outcome": "={{ $json.outcome }}",
+            "input_tokens": "={{ $json.input_tokens }}",
+            "output_tokens": "={{ $json.output_tokens }}",
+            "estimated_cost_usd": "={{ $json.estimated_cost_usd }}",
+            "guardrail_status": "={{ $json.guardrail_status }}",
+            "guardrail_reason": "={{ $json.guardrail_reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cache_key",
+              "displayName": "cache_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cache_status",
+              "displayName": "cache_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "input_tokens",
+              "displayName": "input_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "output_tokens",
+              "displayName": "output_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estimated_cost_usd",
+              "displayName": "estimated_cost_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "guardrail_status",
+              "displayName": "guardrail_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "guardrail_reason",
+              "displayName": "guardrail_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2576,
+        160
+      ],
+      "id": "77d05bb4-0b90-4711-a4f2-5531bc950229",
+      "name": "Append to run_log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yI19jG5vD5IUGRGY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a short, friendly 1-2 sentence reply to the customer using ONLY the verified lookup data below.\n\n- request_id: {{ $json.request_id }}\n- route: {{ $json.route }}\n- query: {{ $json.query }}\n- stock_qty: {{ $json.stock_qty ?? 'N/A' }}\n- price: {{ $json.price ?? 'N/A' }}\n- reason: {{ $json.reason }}\n- fallback_template: {{ $json.reply }}",
+        "options": {
+          "systemMessage": "=You are the friendly front-desk assistant for PawPals Pet Clinic.\nWrite a short, warm, 1-2 sentence reply to the customer using ONLY the verified lookup data below.\n\nSTRICT RULES:\n1. Use ONLY the exact numbers, prices, stock quantities, and status given in the data. Never invent, estimate, or round any price, stock count, or restock date.\n2. If route is \"CONFIRMED\": clearly confirm availability with the exact stock_qty and price (or slot date/time).\n3. If route is \"OUT_OF_STOCK\": politely state it is currently unavailable (0 available / booked). Do NOT promise a restock date.\n4. If route is \"REVIEW\": write a polite holding reply saying a PawPals staff member will check and confirm shortly. NEVER confirm availability, price, or a booking for a REVIEW item.\n5. Output ONLY the plain reply text (no JSON, no markdown, no extra notes).\n\nVERIFIED LOOKUP DATA:\n- request_id: {{ $json.request_id }}\n- route: {{ $json.route }}\n- query: {{ $json.query }}\n- stock_qty: {{ $json.stock_qty ?? 'N/A' }}\n- price: {{ $json.price ?? 'N/A' }}\n- reason: {{ $json.reason }}\n- fallback_template: {{ $json.reply }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2048,
+        144
+      ],
+      "id": "b604ce94-2c88-42fa-989e-53a7dd7019b5",
+      "name": "AI Agent",
+      "retryOnFail": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Estimate Cost').first().json;\nconst err = $input.first().json.error ?? $input.first().json.message ?? 'API error / rate limit';\n\nreturn [{\n  json: {\n    ...base,\n    draft_reply: '',\n    final_reply: 'We are having trouble generating a reply right now due to a temporary service issue. Your request has been noted and a PawPals staff member will follow up with you shortly.',\n    reply: 'We are having trouble generating a reply right now due to a temporary service issue. Your request has been noted and a PawPals staff member will follow up with you shortly.',\n    guardrail_status: 'FALLBACK_API_ERROR',\n    guardrail_reason: `LLM API failed: ${String(err).slice(0, 120)}`,\n    llm_error: true,\n    // Keep route as REVIEW so it gets logged and queued safely if needed\n    route: 'REVIEW',\n    reason: `LLM API failure fallback (${String(err).slice(0, 100)})`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        384
+      ],
+      "id": "bc2e3794-3581-47ad-b784-5dba17c3bdeb",
+      "name": "Fallback Handler"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Estimate Cost').first().json;\nconst rawDraft = String(\n  $input.first().json.text ??\n  $input.first().json.output ??\n  $input.first().json.content ??\n  ''\n).trim();\n\nconst route = String(base.route ?? 'REVIEW').trim().toUpperCase();\nconst allowedPrice = base.price ? String(base.price).replace(/[^0-9.]/g, '') : null;\n\nlet blocked = false;\nlet guardrailReason = 'Passed all grounding checks';\n\n// Rule 1: REVIEW items must NEVER be confirmed or promised\nif (route === 'REVIEW') {\n  const forbiddenPromise = /\\b(confirmed|in stock|is available|we have it|reserved|booked for you)\\b/i;\n  if (forbiddenPromise.test(rawDraft)) {\n    blocked = true;\n    guardrailReason = 'Blocked: LLM tried to confirm/promise a REVIEW item';\n  }\n}\n\n// Rule 2: Block invented dollar prices not present in lookup data\nconst mentionedPrices = [...rawDraft.matchAll(/\\$(\\d+(?:\\.\\d{1,2})?)/g)].map(m => m[1]);\nfor (const p of mentionedPrices) {\n  if (!allowedPrice || Number(p) !== Number(allowedPrice)) {\n    blocked = true;\n    guardrailReason = `Blocked: LLM invented price $${p} (expected ${allowedPrice ? '$' + allowedPrice : 'none'})`;\n    break;\n  }\n}\n\n// Rule 3: Block empty replies\nif (!rawDraft) {\n  blocked = true;\n  guardrailReason = 'Blocked: Empty LLM reply';\n}\n\nconst finalReply = blocked ? base.reply : rawDraft;\n\nreturn [{\n  json: {\n    ...base,\n    draft_reply: rawDraft,\n    reply: finalReply,\n    final_reply: finalReply,\n    guardrail_status: blocked ? 'BLOCKED' : 'PASS',\n    guardrail_reason: guardrailReason,\n    llm_error: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        -128
+      ],
+      "id": "66fd7659-58eb-4455-8d31-113533d5329f",
+      "name": "Guardrail Check"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        352
+      ],
+      "id": "0946c594-28d6-4c3c-b0ed-8312036eff0a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "K4ZsyUtM8MzX6gdb",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Cache Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Write cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "CONFIRMED",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OUT_OF_STOCK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "REVIEW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "REVIEW": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cache Check": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Is Cache Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Cache Valid?": {
+      "main": [
+        [
+          {
+            "node": "Prepare HIT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare HIT": {
+      "main": [
+        [
+          {
+            "node": "Estimate Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write cache": {
+      "main": [
+        [
+          {
+            "node": "Set MISS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set MISS": {
+      "main": [
+        [
+          {
+            "node": "Estimate Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estimate Cost": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Guardrail Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Handler": {
+      "main": [
+        [
+          {
+            "node": "Append to run_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrail Check": {
+      "main": [
+        [
+          {
+            "node": "Append to run_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to run_log": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ae9084b0-141f-4658-aead-a94740ea2729",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "266d266f4c6dd5ce02c39323e67fec11d7afd6b2de2bdae901efeecd8f7f05c0"
+  },
+  "nodeGroups": [],
+  "id": "vWUuzHQLngEl9Tuk",
+  "tags": []
+}
